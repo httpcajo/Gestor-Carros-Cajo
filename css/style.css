@@ -1,0 +1,254 @@
+/* Gestão de Carros: estilo Apple, sóbrio, com linhas finas de painel de instrumentos. */
+/* Esquema de cores: ardósia neutra, um azul sóbrio como destaque e estados discretos. */
+:root {
+  --bg: #F4F6F9;
+  --card: #FFFFFF;
+  --text: #14202E;
+  --muted: #5F6B7C;
+  --accent: #1D5FD1;
+  --accent-fill: #1D5FD1;
+  --green: #1E9E6A;
+  --orange: #C77618;
+  --red: #CF3F3B;
+  --line: rgba(20, 32, 46, 0.14);
+  --line-2: rgba(20, 32, 46, 0.07);
+  --hair: rgba(20, 32, 46, 0.08);
+  --grid: rgba(20, 32, 46, 0.045);
+  --track: rgba(20, 32, 46, 0.1);
+  --fill: rgba(20, 32, 46, 0.05);
+  --shadow: 0 1px 2px rgba(20, 32, 46, 0.06);
+  --bar-shadow: 0 6px 24px rgba(20, 32, 46, 0.14);
+  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0F1319;
+    --card: #171C24;
+    --text: #E6EAF0;
+    --muted: #98A2B3;
+    --accent: #5B9BFF;
+    --accent-fill: #2F6FE0;
+    --green: #34B27B;
+    --orange: #E09A3A;
+    --red: #EF5B5B;
+    --line: rgba(255, 255, 255, 0.13);
+    --line-2: rgba(255, 255, 255, 0.05);
+    --hair: rgba(255, 255, 255, 0.07);
+    --grid: rgba(255, 255, 255, 0.035);
+    --track: rgba(255, 255, 255, 0.12);
+    --fill: rgba(255, 255, 255, 0.06);
+    --shadow: none;
+    --bar-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  }
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; background: var(--bg); color: var(--text);
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
+  overscroll-behavior-y: contain;
+}
+body {
+  font: 17px/1.35 var(--font);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+/* Grelha de linhas finas que se desvanece para baixo. */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 32px 32px;
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent 60%);
+  mask-image: linear-gradient(to bottom, #000, transparent 60%);
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+#app {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 124px);
+}
+h1 { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -0.5px; margin: 8px 0 22px; }
+h1::after {
+  content: ""; display: block; width: 40px; height: 2px; margin-top: 12px; border-radius: 2px;
+  background: var(--accent);
+}
+h2 { font-size: 22px; font-weight: 600; letter-spacing: -0.2px; margin: 26px 0 10px; }
+.muted { color: var(--muted); font-size: 15px; }
+.title { font-weight: 600; }
+.empty { padding: 16px; text-align: center; }
+
+/* Cartões: contorno fino em degradé. */
+.card, .field, .checks {
+  border: 1px solid transparent; border-radius: 18px;
+  background: linear-gradient(var(--card), var(--card)) padding-box,
+              linear-gradient(135deg, var(--line), var(--line-2)) border-box;
+  box-shadow: var(--shadow);
+}
+.card { padding: 4px 16px; margin-bottom: 16px; }
+
+/* Linhas do painel e linha de medição. */
+.row { --c: var(--green); display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+.row.state-soon { --c: var(--orange); }
+.row.state-overdue { --c: var(--red); }
+.card .row + .row { border-top: 1px solid var(--hair); }
+.grow { flex: 1; min-width: 0; }
+.right { text-align: right; }
+.dot {
+  width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--c);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 22%, transparent);
+}
+.state-overdue .muted { color: var(--red); }
+.gauge { height: 3px; margin-top: 9px; border-radius: 3px; background: var(--track); overflow: hidden; }
+.gauge > i {
+  display: block; height: 100%; border-radius: 3px; transform-origin: left;
+  background: var(--c);
+  animation: gauge-in 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes gauge-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.r-0>i { width: 3%; }
+.r-1>i { width: 5%; }
+.r-2>i { width: 10%; }
+.r-3>i { width: 15%; }
+.r-4>i { width: 20%; }
+.r-5>i { width: 25%; }
+.r-6>i { width: 30%; }
+.r-7>i { width: 35%; }
+.r-8>i { width: 40%; }
+.r-9>i { width: 45%; }
+.r-10>i { width: 50%; }
+.r-11>i { width: 55%; }
+.r-12>i { width: 60%; }
+.r-13>i { width: 65%; }
+.r-14>i { width: 70%; }
+.r-15>i { width: 75%; }
+.r-16>i { width: 80%; }
+.r-17>i { width: 85%; }
+.r-18>i { width: 90%; }
+.r-19>i { width: 95%; }
+.r-20>i { width: 100%; }
+
+.consumption { color: var(--accent); font-weight: 600; font-size: 15px; margin-top: 2px; }
+
+/* Botões. */
+.primary {
+  display: block; width: 100%; border: 0; border-radius: 14px; margin: 0 0 16px;
+  padding: 14px 16px; background: var(--accent-fill); color: #fff;
+  font: 600 17px/1.2 var(--font);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+form .primary { margin-top: 24px; }
+.link {
+  border: 0; background: none; color: var(--accent); padding: 12px 8px; min-height: 44px;
+  font: 400 17px/1.2 var(--font);
+}
+.icon-btn {
+  display: flex; align-items: center; justify-content: center; flex: none;
+  width: 44px; height: 44px; border: 0; border-radius: 12px; background: none; color: var(--muted);
+}
+.icon-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn:active { color: var(--red); background: var(--fill); }
+.form-header { display: flex; justify-content: flex-start; margin-bottom: -8px; }
+
+/* Formulários. */
+.field { display: block; padding: 10px 16px; margin-bottom: 12px; }
+.field > span, .field-label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 2px; }
+.field-label { margin-bottom: 8px; }
+.field.invalid {
+  background: linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(135deg, var(--red), var(--red)) border-box;
+}
+.field:focus-within { box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent); }
+.field input {
+  width: 100%; border: 0; outline: 0; background: transparent; color: var(--text);
+  font: 17px/1.3 var(--font); padding: 2px 0;
+}
+.field input::placeholder { color: var(--muted); opacity: 0.65; }
+.error { color: var(--red); font-size: 14px; margin: -6px 4px 12px; }
+.checks { padding: 4px 16px; margin: 4px 0 12px; }
+.check { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.check + .check { border-top: 1px solid var(--hair); }
+.check input { width: 22px; height: 22px; accent-color: var(--accent-fill); }
+
+/* Escolhas em botões (posto, combustível, carro). */
+.segmented, .choice {
+  display: flex; gap: 2px; padding: 2px; background: var(--fill); border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+.segmented { margin-bottom: 16px; }
+.segmented button {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
+  border: 0; background: none; color: var(--text); border-radius: 10px;
+  padding: 8px; min-height: 44px; font: 600 14px/1.2 var(--font);
+}
+.segmented button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.segmented button.active, .choice input:checked + .opt {
+  background: var(--accent-fill); color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+.choice label, .tile { position: relative; }
+.choice label { flex: 1; }
+/* A caixa escondida cobre o botão: assim fica dentro dele, sem alargar a página, e o toque chega-lhe diretamente. */
+.choice input, .tile input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.choice .opt {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  min-height: 56px; border-radius: 10px; color: var(--text);
+}
+.choice .opt-name { font: 600 13px/1.1 var(--font); }
+.choice input:focus-visible + .opt { outline: 2px solid var(--accent); outline-offset: 1px; }
+.choice.wrap { display: grid; grid-template-columns: repeat(3, 1fr); }
+.choice.wrap .opt { min-height: 48px; padding: 4px 2px; text-align: center; }
+
+/* Logótipos e marcas. */
+.logo { width: 32px; height: 32px; fill: currentColor; flex: none; }
+.logo.sm { width: 20px; height: 20px; }
+img.logo { object-fit: contain; }
+.chip {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 32px; height: 32px; border-radius: 50%; background: var(--fill); color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--hair); font: 700 13px/1 var(--font);
+}
+.segmented .chip { width: 20px; height: 20px; font-size: 11px; }
+.brands { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tile { display: block; }
+.tile-body {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  min-height: 72px; padding: 8px 2px; border-radius: 14px; background: var(--fill);
+  box-shadow: inset 0 0 0 1px var(--hair); color: var(--text);
+}
+.tile-body .logo, .tile-body .chip { width: 28px; height: 28px; }
+.tile-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 11px/1.1 var(--font); }
+.tile input:checked + .tile-body {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.tile input:focus-visible + .tile-body { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Barra de baixo: vidro flutuante com uma linha fina no separador ativo. */
+#tabs {
+  position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 10px);
+  max-width: 520px; margin: 0 auto;
+  display: flex; gap: 4px; padding: 6px; border-radius: 28px;
+  background: color-mix(in srgb, var(--card) 80%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  backdrop-filter: saturate(180%) blur(24px);
+  box-shadow: inset 0 0 0 1px var(--line), var(--bar-shadow);
+}
+#tabs button {
+  position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  min-height: 56px; border: 0; border-radius: 22px; background: none; color: var(--muted);
+  font: 600 12px/1.1 var(--font); padding: 6px 2px;
+  transition: background-color 0.2s, color 0.2s;
+}
+#tabs button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#tabs button.active { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+#tabs button.active::before {
+  content: ""; position: absolute; top: 0; left: 50%; width: 26px; height: 2px; transform: translateX(-50%);
+  border-radius: 2px; background: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gauge > i { animation: none; }
+  #tabs button { transition: none; }
+}
