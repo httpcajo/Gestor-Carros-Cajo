@@ -2,6 +2,7 @@
 import { createStore } from './store.js';
 import { localISO, currentKm } from './logic.js';
 import { validateRefuel, validateService, validateCar } from './validate.js';
+import { buildReport, reportCsv } from './report.js';
 import {
   renderTab, renderCarPicker, renderRefuelForm, renderServiceForm, renderCarForm,
 } from './views.js';
@@ -19,7 +20,7 @@ function pickStorage() {
 
 const store = createStore(pickStorage());
 // form: null ou {kind: 'refuel'|'service'|'car', carId, edit, ui: {values, errors}}
-const state = { tab: 'painel', carId: null, form: null };
+const state = { tab: 'painel', carId: null, form: null, summary: 'month', scope: 'all' };
 const app = document.getElementById('app');
 const tabs = document.getElementById('tabs');
 const today = () => localISO(new Date());
@@ -44,7 +45,9 @@ function renderForm() {
 }
 
 function render() {
-  app.innerHTML = state.form ? renderForm() : renderTab(state.tab, store.get(), state.carId, today());
+  app.innerHTML = state.form
+    ? renderForm()
+    : renderTab(state.tab, store.get(), state.carId, today(), { summary: state.summary, scope: state.scope });
   for (const b of tabs.querySelectorAll('button')) {
     b.classList.toggle('active', !state.form && b.dataset.tab === state.tab);
   }
@@ -79,9 +82,9 @@ function openForm(kind, carId, edit = false) {
   render();
 }
 
-async function exportBackup() {
-  const name = `gestao-carros-${today()}.json`;
-  const file = new File([store.exportJson()], name, { type: 'application/json' });
+// Guarda um ficheiro: folha de partilha do telemóvel se existir, senão descarregamento.
+async function saveFile(name, text, type) {
+  const file = new File([text], name, { type });
   if (navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
@@ -90,6 +93,15 @@ async function exportBackup() {
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+const exportBackup = () => saveFile(`gestao-carros-${today()}.json`, store.exportJson(), 'application/json');
+
+function exportReport() {
+  const report = buildReport(store.get(), state.scope, today());
+  const who = report.scope === 'all' ? 'todos' : report.cars[0].car.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'carro';
+  // O BOM inicial faz o Excel abrir os acentos corretamente.
+  return saveFile(`relatorio-${who}-${today()}.csv`, `\ufeff${reportCsv(report)}`, 'text/csv;charset=utf-8');
 }
 
 tabs.addEventListener('click', (e) => {
@@ -109,6 +121,10 @@ app.addEventListener('click', (e) => {
     render();
     return;
   }
+  const sum = e.target.closest('button[data-summary]');
+  if (sum) { state.summary = sum.dataset.summary; render(); return; }
+  const scope = e.target.closest('button[data-scope]');
+  if (scope) { state.scope = scope.dataset.scope; render(); return; }
   const edit = e.target.closest('button[data-edit-car]');
   if (edit) { openForm('car', edit.dataset.editCar, true); return; }
   const delRefuel = e.target.closest('button[data-delete-refuel]');
@@ -129,6 +145,8 @@ app.addEventListener('click', (e) => {
   else if (act === 'new-car') openForm('car', null);
   else if (act === 'cancel') closeForm();
   else if (act === 'export') exportBackup();
+  else if (act === 'export-csv') exportReport();
+  else if (act === 'print') window.print();
   else if (act === 'import') document.getElementById('import-file').click();
 });
 

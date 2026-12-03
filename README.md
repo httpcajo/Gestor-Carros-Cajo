@@ -24,7 +24,10 @@ Abre a app uma vez com internet. A partir daí funciona offline.
 - **Abastecer:** regista a data, os km, os litros e o valor pago. Cada abastecimento mostra o consumo (L/100 km) face ao anterior, e o painel mostra a média dos últimos. O cálculo assume que enches sempre o depósito, senão o valor deixa de ser fiável.
 - **Revisões:** regista o que foi feito. A próxima revisão sai da regra do carro, a não ser que indiques outra.
 - **Corrigir um engano:** nas listas de abastecimentos e de revisões, toca em **Apagar** no registo errado e volta a registar.
-- **Painel:** mostra o que vence primeiro. Laranja a 30 dias do vencimento (ou a menos de 1 000 km numa revisão), vermelho quando já passou.
+- **Painel:** mostra um bloco por carro, com os vencimentos por ordem (o que expira primeiro vem primeiro) e o carro mais urgente no topo.
+- **Resumo (em Abastecer):** custo total, litros e consumo médio por mês ou por ano.
+- **Relatório:** escolhe um carro ou todos. Podes vê-lo no ecrã, **exportar em CSV** (abre no Excel) ou **imprimir / guardar em PDF**.
+- **Painel (detalhe):** Laranja a 30 dias do vencimento (ou a menos de 1 000 km numa revisão), vermelho quando já passou.
 
 ## 4. Cópia de segurança
 
@@ -32,12 +35,12 @@ Os dados ficam no navegador do telemóvel. Se limpares os dados do site ou troca
 
 ## 5. Atualizar a app
 
-Se alterares algum ficheiro, abre `sw.js` e sobe o número em `const CACHE = 'gestao-carros-v1'` (para `v2`, `v3`...). Sem isso, os telemóveis continuam a usar a versão guardada.
+Quando receberes uma versão nova (um zip novo):
 
-## 6. Logótipos
+1. Descompacta o zip.
+2. No repositório do GitHub, **Add file → Upload files** e arrasta **todos** os ficheiros e pastas do zip (`index.html`, `manifest.webmanifest`, `sw.js`, `css`, `js`, `icons`). Os que já existem são substituídos e os novos são acrescentados. Carrega em **Commit changes**.
+3. Espera um ou dois minutos. No telemóvel, fecha a app por completo e abre-a de novo, duas vezes, com internet.
 
-Os logótipos das marcas de carros e o da Shell vêm do [Simple Icons](https://simpleicons.org) (ícones em domínio público; as marcas pertencem aos respetivos donos e aqui servem só para identificar o carro e o posto). Estão guardados na própria app, por isso aparecem também offline.
+Mudar só o número do `sw.js` **não** traz as novidades: o número só serve para o telemóvel perceber que há versão nova. Cada zip que recebes já traz o número atualizado em `const CACHE = 'gestao-carros-v…'`, por isso não precisas de o editar.
 
-- Ao criar um carro escolhes a marca. Se não escolheres, a app tenta reconhecê-la pelo nome (por exemplo "Peugeot 2008" ou "VW Golf").
-- Os símbolos de **BP, Repsol e Galp** vêm das imagens que forneceste (ficam em `tools/sources/`). O script `tools/make_station_images.py` tira-lhes o fundo, recorta o símbolo e gera `js/station-images.js`.
-- Para refazer a lista de marcas: `tools/build_logos.mjs` (explicado no início do ficheiro).
+Se a app continuar igual, exporta primeiro uma cópia de segurança (**Carros → Exportar cópia**) e só depois limpa a cache da app (Definições do Android → Apps → a app → Armazenamento → **Limpar cache**, nunca "Limpar dados").

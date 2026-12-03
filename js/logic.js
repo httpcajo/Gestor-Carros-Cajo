@@ -2,7 +2,7 @@
 
 import { BRANDS } from './logos.js';
 
-export const STATIONS = ['REPSOL', 'BP', 'GALP', 'SHELL'];
+export const STATIONS = ['REPSOL', 'BP', 'GALP', 'SHELL', 'PRIO', 'AUCHAN', 'INTERMARCHÉ', 'MOEVE', 'ALVES BANDEIRA'];
 
 const SOON_DAYS = 30;
 const SOON_KM = 1000;
@@ -104,7 +104,7 @@ export function dashboardItems(data, todayISO) {
     for (const kind of ['inspection', 'iuc', 'insurance']) {
       if (!car[kind]) continue;
       const { state, days } = dueStatus(car[kind], todayISO);
-      items.push({ carId: car.id, kind, label: `${LABELS[kind]} · ${car.name}`, state, days, kmLeft: null, date: car[kind], ratio: clamp01(days / 365) });
+      items.push({ carId: car.id, kind, kindLabel: LABELS[kind], label: `${LABELS[kind]} · ${car.name}`, state, days, kmLeft: null, date: car[kind], ratio: clamp01(days / 365) });
     }
     const mine = data.services.filter((s) => s.carId === car.id);
     if (mine.length) {
@@ -112,7 +112,7 @@ export function dashboardItems(data, todayISO) {
       const next = nextService(last, car.rule);
       const cur = currentKm(car, data.refuels, data.services);
       const { state, kmLeft, days } = serviceStatus(next, cur, todayISO);
-      items.push({ carId: car.id, kind: 'service', label: `${LABELS.service} · ${car.name}`, state, days, kmLeft, date: next.date,
+      items.push({ carId: car.id, kind: 'service', kindLabel: LABELS.service, label: `${LABELS.service} · ${car.name}`, state, days, kmLeft, date: next.date,
         ratio: state === 'overdue' ? 0 : clamp01(Math.min(days / (car.rule.months * 30.4375), kmLeft / car.rule.km)) });
     }
   }
@@ -144,4 +144,49 @@ export function guessBrand(name) {
 export function brandOf(car) {
   if (car.brand) return BRANDS.some((b) => b.id === car.brand) ? car.brand : '';
   return guessBrand(car.name);
+}
+
+// ---- Resumo por mês/ano e painel por carro ----
+
+// Distância percorrida desde o abastecimento anterior do mesmo carro (só onde há anterior).
+function distances(refuels) {
+  const rows = [...refuels].sort((a, b) => a.km - b.km);
+  const out = {};
+  for (let i = 1; i < rows.length; i++) {
+    const d = rows[i].km - rows[i - 1].km;
+    if (d > 0) out[rows[i].id] = d;
+  }
+  return out;
+}
+
+// mode: 'month' | 'year' | 'all'. Do período mais recente para o mais antigo.
+// consumption = litros dos abastecimentos que têm anterior × 100 / km percorridos; null se não der para calcular.
+export function periodSummary(refuels, mode) {
+  const dist = distances(refuels);
+  const keyOf = (r) => (mode === 'all' ? 'all' : r.date.slice(0, mode === 'year' ? 4 : 7));
+  const rows = new Map();
+  for (const r of refuels) {
+    const k = keyOf(r);
+    const row = rows.get(k) ?? { key: k, count: 0, liters: 0, total: 0, distance: 0, litersCons: 0 };
+    row.count += 1; row.liters += r.liters; row.total += r.total;
+    if (dist[r.id] !== undefined) { row.distance += dist[r.id]; row.litersCons += r.liters; }
+    rows.set(k, row);
+  }
+  return [...rows.values()]
+    .sort((a, b) => b.key.localeCompare(a.key))
+    .map((row) => ({
+      ...row,
+      consumption: row.distance > 0 ? (row.litersCons * 100) / row.distance : null,
+      pricePerLiter: row.liters > 0 ? row.total / row.liters : null,
+    }));
+}
+
+// Um grupo por carro, com os vencimentos por ordem. O carro com o vencimento mais urgente vai primeiro.
+export function dashboardGroups(data, todayISO) {
+  const items = dashboardItems(data, todayISO);
+  const groups = data.cars.map((car, index) => ({ car, index, items: items.filter((i) => i.carId === car.id) }));
+  const urgency = (g) => (g.items.length ? items.indexOf(g.items[0]) : Infinity);
+  return groups
+    .sort((a, b) => urgency(a) - urgency(b) || a.index - b.index)
+    .map(({ car, items: list }) => ({ car, items: list }));
 }
