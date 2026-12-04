@@ -190,3 +190,12 @@ export function dashboardGroups(data, todayISO) {
     .sort((a, b) => urgency(a) - urgency(b) || a.index - b.index)
     .map(({ car, items: list }) => ({ car, items: list }));
 }
+
+// Limites de km de um abastecimento corrigido: não pode ficar abaixo do anterior nem acima do seguinte (por data).
+export function kmBounds(refuels, carId, dateISO, ignoreId) {
+  if (!isISODate(dateISO)) return { min: 0, max: Infinity };
+  const others = refuels.filter((r) => r.carId === carId && r.id !== ignoreId);
+  const before = others.filter((r) => r.date <= dateISO).map((r) => r.km);
+  const after = others.filter((r) => r.date > dateISO).map((r) => r.km);
+  return { min: before.length ? Math.max(...before) : 0, max: after.length ? Math.min(...after) : Infinity };
+}

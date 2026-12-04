@@ -16,10 +16,12 @@ const validCar = (c) => !!c && isStr(c.id) && isStr(c.name) && isNum(c.km)
   && !!c.rule && isPositive(c.rule.km) && isPositive(c.rule.months);
 const validRefuel = (r) => !!r && isStr(r.id) && isStr(r.carId) && isISODate(r.date)
   && isNum(r.km) && isNum(r.liters) && isNum(r.total)
-  && (r.station === undefined || isStr(r.station));
+  && (r.station === undefined || isStr(r.station))
+  && (r.notes === undefined || isStr(r.notes));
 const validService = (s) => !!s && isStr(s.id) && isStr(s.carId) && isISODate(s.date) && isNum(s.km)
   && Array.isArray(s.items) && s.items.every(isStr)
-  && (s.nextKm === null || isNum(s.nextKm)) && isDateOrNull(s.nextDate);
+  && (s.nextKm === null || isNum(s.nextKm)) && isDateOrNull(s.nextDate)
+  && (s.notes === undefined || isStr(s.notes));
 
 // Valida a forma completa: dados malformados rebentariam a app ao desenhar o painel.
 function isValid(d) {
@@ -63,6 +65,13 @@ export function createStore(storage, idFn = () => crypto.randomUUID()) {
       Object.assign(car, patch);
       save();
       return car;
+    },
+    updateRefuel(id, patch) {
+      const r = data.refuels.find((x) => x.id === id);
+      if (!r) throw new Error(`Abastecimento não encontrado: ${id}`);
+      Object.assign(r, patch);
+      save();
+      return r;
     },
     deleteRefuel(id) {
       data.refuels = data.refuels.filter((r) => r.id !== id);

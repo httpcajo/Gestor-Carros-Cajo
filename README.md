@@ -23,8 +23,9 @@ Abre a app uma vez com internet. A partir daí funciona offline.
 - **Carros:** adiciona cada carro com o combustível, os km atuais, os vencimentos de inspeção, IUC e seguro e a regra de revisão (por defeito 15 000 km ou 12 meses).
 - **Abastecer:** regista a data, os km, os litros e o valor pago. Cada abastecimento mostra o consumo (L/100 km) face ao anterior, e o painel mostra a média dos últimos. O cálculo assume que enches sempre o depósito, senão o valor deixa de ser fiável.
 - **Revisões:** regista o que foi feito. A próxima revisão sai da regra do carro, a não ser que indiques outra.
-- **Corrigir um engano:** nas listas de abastecimentos e de revisões, toca em **Apagar** no registo errado e volta a registar.
-- **Painel:** mostra um bloco por carro, com os vencimentos por ordem (o que expira primeiro vem primeiro) e o carro mais urgente no topo.
+- **Corrigir um engano:** em Abastecer, toca no abastecimento para o corrigir (o km tem de ficar entre o abastecimento anterior e o seguinte). Podes também apagar um abastecimento ou uma revisão com o ícone do lixo.
+- **Observações:** os abastecimentos e as revisões têm um campo de observações opcional, que aparece nas listas e no relatório.
+- **Painel:** uma janela quadrada por carro, com o vencimento mais urgente em pré-visualização. O carro mais urgente aparece primeiro. Toca numa janela para ver a informação completa desse carro (vencimentos por ordem, revisões, abastecimentos e totais).
 - **Resumo (em Abastecer):** custo total, litros e consumo médio por mês ou por ano.
 - **Relatório:** escolhe um carro ou todos. Podes vê-lo no ecrã, **exportar em CSV** (abre no Excel) ou **imprimir / guardar em PDF**.
 - **Painel (detalhe):** Laranja a 30 dias do vencimento (ou a menos de 1 000 km numa revisão), vermelho quando já passou.

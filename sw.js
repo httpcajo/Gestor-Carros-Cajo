@@ -1,6 +1,6 @@
 // Service worker: guarda os ficheiros da app para funcionar offline.
 // Ao alterar qualquer ficheiro da app, sobe o número da versão da cache.
-const CACHE = 'gestao-carros-v3';
+const CACHE = 'gestao-carros-v4';
 const PRECACHE = [
   './',
   './index.html',

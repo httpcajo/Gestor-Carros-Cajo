@@ -19,10 +19,10 @@ export function buildReport(data, scope, todayISO) {
       km: currentKm(car, data.refuels, data.services),
       deadlines: items.filter((i) => i.carId === car.id && i.kind !== 'service')
         .sort((a, b) => a.date.localeCompare(b.date))
-        .map((i) => ({ kind: i.kind, label: i.kindLabel, date: i.date, days: i.days, state: i.state, kmLeft: null })),
+        .map((i) => ({ kind: i.kind, label: i.kindLabel, date: i.date, days: i.days, state: i.state, kmLeft: null, ratio: i.ratio })),
       services: data.services.filter((s) => s.carId === car.id).sort(byDateDesc).map((s) => {
         const next = nextService(s, car.rule);
-        return { id: s.id, date: s.date, km: s.km, items: s.items, nextKm: next.km, nextDate: next.date };
+        return { id: s.id, date: s.date, km: s.km, items: s.items, nextKm: next.km, nextDate: next.date, notes: s.notes ?? '' };
       }),
       refuels: [...own].sort(byDateDesc).map((r) => ({ ...r, consumption: cons[r.id] ?? null })),
       totals: periodSummary(own, 'all')[0] ?? ZERO,
@@ -44,7 +44,7 @@ export function buildReport(data, scope, todayISO) {
 
 // ---- CSV (ponto e vírgula e vírgula decimal, para abrir direto no Excel em português) ----
 
-export const CSV_HEADER = ['Carro', 'Tipo', 'Data', 'Km', 'Descrição', 'Litros', 'Valor (€)', 'Posto', 'Combustível', 'Consumo (L/100 km)'];
+export const CSV_HEADER = ['Carro', 'Tipo', 'Data', 'Km', 'Descrição', 'Litros', 'Valor (€)', 'Posto', 'Combustível', 'Consumo (L/100 km)', 'Observações'];
 
 function cell(value, decimals = null) {
   if (value === null || value === undefined || value === '') return '';
@@ -59,22 +59,22 @@ export function reportCsv(report) {
   const rows = [line(CSV_HEADER)];
   for (const c of report.cars) {
     const name = c.car.name;
-    const row = (type, date, km, desc, liters, total, station, fuel, cons) => rows.push(line([
-      cell(name), type, cell(date), cell(km), cell(desc), cell(liters, 2), cell(total, 2), cell(station), cell(fuel), cell(cons, 2),
+    const row = (type, date, km, desc, liters, total, station, fuel, cons, notes = '') => rows.push(line([
+      cell(name), type, cell(date), cell(km), cell(desc), cell(liters, 2), cell(total, 2), cell(station), cell(fuel), cell(cons, 2), cell(notes),
     ]));
     row('Carro', '', c.km, [c.car.plate, c.car.fuel].filter(Boolean).join(' · '), '', '', '', '', null);
     for (const d of c.deadlines) row('Vencimento', d.date, '', d.label, '', '', '', '', null);
     for (const s of c.services) {
-      row('Revisão', s.date, s.km, `${s.items.join(', ') || 'Sem itens indicados'}. Próxima: ${n0.format(s.nextKm)} km ou ${fmtDate(s.nextDate)}`, '', '', '', '', null);
+      row('Revisão', s.date, s.km, `${s.items.join(', ') || 'Sem itens indicados'}. Próxima: ${n0.format(s.nextKm)} km ou ${fmtDate(s.nextDate)}`, '', '', '', '', null, s.notes);
     }
-    for (const r of c.refuels) row('Abastecimento', r.date, r.km, '', r.liters, r.total, r.station ?? '', r.fuel, r.consumption);
+    for (const r of c.refuels) row('Abastecimento', r.date, r.km, '', r.liters, r.total, r.station ?? '', r.fuel, r.consumption, r.notes ?? '');
     for (const [type, list] of [['Resumo mensal', c.monthly], ['Resumo anual', c.yearly]]) {
       for (const p of list) row(type, p.key, '', plural(p.count, 'abastecimento', 'abastecimentos'), p.liters, p.total, '', '', p.consumption);
     }
   }
   if (report.scope === 'all' && report.cars.length > 1) {
     const t = report.totals;
-    rows.push(line([cell('Todos os carros'), 'Resumo total', '', '', cell(plural(t.count, 'abastecimento', 'abastecimentos')), cell(t.liters, 2), cell(t.total, 2), '', '', cell(t.consumption, 2)]));
+    rows.push(line([cell('Todos os carros'), 'Resumo total', '', '', cell(plural(t.count, 'abastecimento', 'abastecimentos')), cell(t.liters, 2), cell(t.total, 2), '', '', cell(t.consumption, 2), '']));
   }
   return rows.join('\r\n');
 }
@@ -90,12 +90,12 @@ function periodTable(title, list) {
   return `<h3>${title}</h3><div class="table-wrap"><table class="rt"><thead><tr><th></th><th>Abast.</th><th>Litros</th><th>Valor</th><th>L/100</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
-function carSection(c) {
+export function renderCarReport(c) {
   const sub = [c.car.plate, c.car.fuel, `${n0.format(c.km)} km`].filter(Boolean).map(esc).join(' · ');
-  const deadlines = c.deadlines.map((d) => `<div class="row state-${d.state}"><span class="dot"></span><div class="grow"><div>${esc(d.label)}</div><div class="muted">${itemDetail(d)}</div></div></div>`).join('');
-  const services = c.services.map((s) => `<div class="row"><div class="grow"><div>${fmtDate(s.date)} · ${n0.format(s.km)} km</div><div class="muted">${esc(s.items.join(', ') || 'Sem itens indicados')}</div><div class="muted">Próxima: ${n0.format(s.nextKm)} km · ${fmtDate(s.nextDate)}</div></div></div>`).join('');
+  const deadlines = c.deadlines.map((d) => `<div class="row state-${d.state}"><span class="dot"></span><div class="grow"><div>${esc(d.label)}</div><div class="muted">${itemDetail(d)}</div><div class="gauge r-${Math.round(d.ratio * 20)}"><i></i></div></div></div>`).join('');
+  const services = c.services.map((s) => `<div class="row"><div class="grow"><div>${fmtDate(s.date)} · ${n0.format(s.km)} km</div><div class="muted">${esc(s.items.join(', ') || 'Sem itens indicados')}</div><div class="muted">Próxima: ${n0.format(s.nextKm)} km · ${fmtDate(s.nextDate)}</div>${s.notes ? `<div class="muted note">${esc(s.notes)}</div>` : ''}</div></div>`).join('');
   const refuels = c.refuels.length ? `<h3>Abastecimentos</h3><div class="table-wrap"><table class="rt"><thead><tr><th>Data</th><th>Km</th><th>Litros</th><th>Valor</th><th>Posto</th><th>L/100</th></tr></thead><tbody>${
-    c.refuels.map((r) => `<tr><td>${fmtDate(r.date)}</td><td>${n0.format(r.km)}</td><td>${nl.format(r.liters)}</td><td>${n2.format(r.total)}</td><td>${esc(r.station ?? '')}</td><td>${r.consumption === null ? '—' : n1.format(r.consumption)}</td></tr>`).join('')
+    c.refuels.map((r) => `<tr><td>${fmtDate(r.date)}</td><td>${n0.format(r.km)}</td><td>${nl.format(r.liters)}</td><td>${n2.format(r.total)}</td><td>${esc(r.station ?? '')}</td><td>${r.consumption === null ? '—' : n1.format(r.consumption)}</td></tr>${r.notes ? `<tr class="note"><td colspan="6" class="muted">${esc(r.notes)}</td></tr>` : ''}`).join('')
   }</tbody></table></div>` : '';
   return `<section class="report-car">
     <div class="car-head">${carBadge(c.car)}<div class="grow"><div class="title">${esc(c.car.name)}</div><div class="muted">${sub}</div></div></div>
@@ -113,5 +113,5 @@ export function renderReport(report) {
   const all = report.scope === 'all' && report.cars.length > 1
     ? `<div class="card report-total"><h3>Todos os carros</h3><div class="stats">${stat('Total gasto', eur(t.total))}${stat('Litros', `${nl.format(t.liters)} L`)}${stat('Abastecimentos', t.count)}${stat('Consumo médio', consText(t.consumption))}</div></div>`
     : '';
-  return `<div class="report"><p class="muted">Gerado em ${fmtDate(report.generatedAt)}</p>${all}${report.cars.map(carSection).join('')}</div>`;
+  return `<div class="report"><p class="muted">Gerado em ${fmtDate(report.generatedAt)}</p>${all}${report.cars.map(renderCarReport).join('')}</div>`;
 }

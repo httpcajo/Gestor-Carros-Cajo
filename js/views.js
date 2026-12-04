@@ -2,8 +2,8 @@
 import { dashboardGroups, fuelStats, nextService, currentKm, brandOf, consumptionByRefuel, periodSummary, STATIONS } from './logic.js';
 import { BRANDS, STATION_LOGOS } from './logos.js';
 import { esc, fmtDate, plural, eur, n0, n1, n2, nl, periodLabel } from './format.js';
-import { svg, carBadge, stationLogo, stationBadge, empty, itemDetail } from './ui.js';
-import { buildReport, renderReport } from './report.js';
+import { svg, carBadge, stationLogo, stationBadge, empty, itemDetail, dueText } from './ui.js';
+import { buildReport, renderReport, renderCarReport } from './report.js';
 
 export { esc };
 
@@ -16,27 +16,40 @@ const PRINTER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v
 const pill = (action, label, icon = PLUS) => `<button class="pill" data-action="${action}">${icon}<span>${label}</span></button>`;
 const pageHead = (title, action = '') => `<div class="page-head"><h1>${title}</h1>${action}</div>`;
 
+const tileNext = (i) => (i.kmLeft !== null && i.kmLeft > 0 ? `faltam ${n0.format(i.kmLeft)} km` : dueText(i.days));
+
+// Uma janela quadrada por carro, com a pré-visualização do vencimento mais urgente. Ao tocar abre o detalhe.
 export function renderDashboard(data, todayISO) {
   if (!data.cars.length) {
     return `${pageHead('Painel')}${empty('Adiciona o teu primeiro carro no separador Carros.')}`;
   }
-  const blocks = dashboardGroups(data, todayISO).map(({ car, items }) => {
-    const rows = items.map((i) => `
-      <div class="row state-${i.state}">
-        <span class="dot"></span>
-        <div class="grow"><div>${esc(i.kindLabel)}</div><div class="muted">${itemDetail(i)}</div>
-          <div class="gauge r-${Math.round(i.ratio * 20)}"><i></i></div></div>
-      </div>`).join('');
-    const s = fuelStats(data.refuels.filter((r) => r.carId === car.id));
-    const stats = s ? `${n1.format(s.lPer100)} L/100 km · ${n2.format(s.eurPerKm)} €/km` : 'Sem dados suficientes';
-    const sub = [car.plate, car.fuel].filter(Boolean).map(esc).join(' · ');
-    return `<section class="car-block">
-      <div class="car-head">${carBadge(car)}<div class="grow"><div class="title">${esc(car.name)}</div>${sub ? `<div class="muted">${sub}</div>` : ''}</div></div>
-      <div class="card">${rows || '<p class="muted">Sem datas preenchidas. Edita o carro para indicar inspeção, IUC e seguro.</p>'}
-        <div class="row"><div class="grow muted">Consumo</div><div class="muted">${stats}</div></div></div>
-    </section>`;
+  const tiles = dashboardGroups(data, todayISO).map(({ car, items }) => {
+    const top = items[0];
+    const next = top
+      ? `<div class="car-next"><div>${esc(top.kindLabel)}</div><div class="muted">${tileNext(top)}</div><div class="gauge r-${Math.round(top.ratio * 20)}"><i></i></div></div>`
+      : '<div class="car-next muted">Sem datas</div>';
+    const dots = items.map((i) => `<span class="tdot state-${i.state}"></span>`).join('');
+    return `<button class="car-tile state-${top ? top.state : 'none'}" data-open-car="${esc(car.id)}">
+      <div class="car-top">${carBadge(car)}<div class="tdots">${dots}</div></div>
+      <div class="car-name">${esc(car.name)}</div>
+      <div class="muted car-sub">${esc(car.plate || car.fuel || '')}</div>
+      ${next}
+    </button>`;
   }).join('');
-  return `${pageHead('Painel', pill('new-refuel', 'Abastecer'))}${blocks}`;
+  return `${pageHead('Painel', pill('new-refuel', 'Abastecer'))}<div class="car-grid">${tiles}</div>`;
+}
+
+// Informação completa de um carro (abre ao tocar na janela do painel).
+export function renderCarDetail(data, carId, todayISO) {
+  const car = data.cars.find((c) => c.id === carId);
+  if (!car) return renderDashboard(data, todayISO);
+  const report = buildReport(data, carId, todayISO).cars[0];
+  const s = fuelStats(data.refuels.filter((r) => r.carId === carId));
+  const stats = s ? `${n1.format(s.lPer100)} L/100 km · ${n2.format(s.eurPerKm)} €/km` : 'Sem dados suficientes';
+  return `<div class="form-header"><button class="link" data-action="close-detail">‹ Painel</button></div>
+    <div class="actions">${pill('new-refuel', 'Abastecer')}${pill('new-service', 'Revisão')}</div>
+    <div class="card"><div class="row"><div class="grow muted">Consumo recente</div><div class="muted">${stats}</div></div></div>
+    ${renderCarReport(report)}`;
 }
 
 export function renderCarPicker(data, selectedId) {
@@ -67,11 +80,12 @@ export function renderRefuels(data, carId) {
   if (!list.length) return empty('Ainda sem abastecimentos.');
   const consumption = consumptionByRefuel(data.refuels.filter((r) => r.carId === carId));
   const rows = list.map((r) => `
-    <div class="row">${r.station ? stationBadge(r.station) : ''}<div class="grow">
+    <div class="row"><button class="row-hit" data-edit-refuel="${esc(r.id)}" aria-label="Corrigir o abastecimento de ${fmtDate(r.date)}">${r.station ? stationBadge(r.station) : ''}<div class="grow">
       <div>${fmtDate(r.date)}</div>
       <div class="muted">${esc([`${n0.format(r.km)} km`, r.station, r.fuel].filter(Boolean).join(' · '))}</div>
-      ${consumption[r.id] === undefined ? '' : `<div class="consumption">${n1.format(consumption[r.id])} L/100 km</div>`}</div>
-      <div class="right"><div>${nl.format(r.liters)} L</div><div class="muted">${n2.format(r.total)} €</div></div>
+      ${consumption[r.id] === undefined ? '' : `<div class="consumption">${n1.format(consumption[r.id])} L/100 km</div>`}
+      ${r.notes ? `<div class="muted note">${esc(r.notes)}</div>` : ''}</div>
+      <div class="right"><div>${nl.format(r.liters)} L</div><div class="muted">${n2.format(r.total)} €</div></div></button>
       <button class="icon-btn" aria-label="Apagar" data-delete-refuel="${esc(r.id)}">${TRASH}</button>
     </div>`).join('');
   return `<div class="card">${rows}</div>`;
@@ -89,6 +103,7 @@ export function renderServices(data, carId) {
       <div>${fmtDate(s.date)} · ${n0.format(s.km)} km</div>
       <div class="muted">${esc(s.items.join(', ') || 'Sem itens indicados')}</div>
       ${next ? `<div class="muted">Próxima: ${n0.format(next.km)} km · ${fmtDate(next.date)}</div>` : ''}
+      ${s.notes ? `<div class="muted note">${esc(s.notes)}</div>` : ''}
     </div><button class="icon-btn" aria-label="Apagar" data-delete-service="${esc(s.id)}">${TRASH}</button></div>`;
   }).join('');
   return `<div class="card">${rows}</div>`;
@@ -106,7 +121,7 @@ export function renderSummary(data, carId, mode = 'month') {
       <div class="right"><div class="title">${eur(p.total)}</div></div></div>`).join('');
   const btn = (m, label) => `<button data-summary="${m}" class="${mode === m ? 'active' : ''}">${label}</button>`;
   return `<div class="section-head"><h2>Resumo</h2><div class="segmented mini">${btn('month', 'Mês')}${btn('year', 'Ano')}</div></div>
-    <div class="card">${rows}</div><h2>Registos</h2>`;
+    <div class="card">${rows}</div><h2>Registos</h2><p class="muted hint">Toca num abastecimento para o corrigir.</p>`;
 }
 
 function renderReportTab(data, scope, todayISO) {
@@ -133,6 +148,7 @@ export function renderTab(tab, data, carId, todayISO, opts = {}) {
       : renderServices(data, car.id);
     return head + renderCarPicker(data, car.id) + body;
   }
+  if (opts.detail && data.cars.some((c) => c.id === opts.detail)) return renderCarDetail(data, opts.detail, todayISO);
   return renderDashboard(data, todayISO);
 }
 
@@ -161,15 +177,23 @@ function choiceField(label, name, options, ui, adorn = () => '', def = '', cls =
   return `<div class="field group${err ? ' invalid' : ''}"><div class="field-label">${label}</div><div class="choice ${cls}">${opts}</div></div>${err ? `<div class="error">${esc(err)}</div>` : ''}`;
 }
 
-export function renderRefuelForm(car, minKm, todayISO, ui = {}) {
-  return `<form data-form="refuel" data-car-id="${esc(car.id)}">
+function notesField(ui) {
+  const v = ui.values?.notes ?? '';
+  const err = ui.errors?.notes;
+  return `<label class="field${err ? ' invalid' : ''}"><span>Observações (opcional)</span>
+    <textarea name="notes" rows="2" maxlength="500">${esc(v)}</textarea></label>${err ? `<div class="error">${esc(err)}</div>` : ''}`;
+}
+
+export function renderRefuelForm(car, minKm, todayISO, ui = {}, editing = null) {
+  return `<form data-form="refuel" data-car-id="${esc(car.id)}"${editing ? ` data-refuel-id="${esc(editing.id)}"` : ''}>
     ${field('Data', 'date', ui, { type: 'date', def: todayISO })}
-    ${field('Km', 'km', ui, { inputmode: 'numeric', placeholder: `Último: ${n0.format(minKm)} km` })}
+    ${field('Km', 'km', ui, { inputmode: 'numeric', placeholder: editing ? '' : `Último: ${n0.format(minKm)} km` })}
     ${field('Litros', 'liters', ui, { inputmode: 'decimal' })}
     ${field('Valor pago (€)', 'total', ui, { inputmode: 'decimal' })}
     ${choiceField('Posto', 'station', STATIONS, ui, (o) => stationLogo(o, 'logo sm'), '', 'wrap')}
     ${fuelChoice(car.fuel, ui)}
-    <button type="submit" class="primary">Guardar</button>
+    ${notesField(ui)}
+    <button type="submit" class="primary">${editing ? 'Guardar alterações' : 'Guardar'}</button>
   </form>`;
 }
 
@@ -186,6 +210,7 @@ export function renderServiceForm(car, minKm, todayISO, ui = {}) {
     <p class="muted">Próxima revisão (opcional). Se deixares vazio, usa a regra do carro: ${n0.format(car.rule.km)} km ou ${car.rule.months} meses.</p>
     ${field('Próxima revisão, km', 'nextKm', ui, { inputmode: 'numeric' })}
     ${field('Próxima revisão, data', 'nextDate', ui, { type: 'date' })}
+    ${notesField(ui)}
     <button type="submit" class="primary">Guardar</button>
   </form>`;
 }

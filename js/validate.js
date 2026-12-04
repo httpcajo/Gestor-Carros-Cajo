@@ -10,11 +10,18 @@ function positive(raw, label, errors, field, parse = parsePt) {
   return n;
 }
 
-function kmAtLeast(raw, minKm, errors) {
+function kmAtLeast(raw, minKm, errors, maxKm = Infinity) {
   const n = parseKm(raw);
   if (n === null) { errors.km = 'Indica o km.'; return null; }
   if (n < minKm) { errors.km = `O km tem de ser igual ou superior a ${minKm}`; return null; }
+  if (n > maxKm) { errors.km = `O km não pode ser superior a ${maxKm}`; return null; }
   return n;
+}
+
+function notesOf(raw, errors) {
+  const notes = (raw.notes ?? '').trim();
+  if (notes.length > 500) { errors.notes = 'As observações podem ter até 500 caracteres.'; return null; }
+  return notes;
 }
 
 function requiredDate(raw, errors, field = 'date') {
@@ -27,7 +34,7 @@ function optionalDate(raw, errors, field) {
   return requiredDate(raw, errors, field);
 }
 
-export function validateRefuel(raw, minKm) {
+export function validateRefuel(raw, minKm, maxKm = Infinity) {
   const errors = {};
   const fuel = (raw.fuel ?? '').trim();
   if (!fuel) errors.fuel = 'Indica o combustível.';
@@ -35,11 +42,12 @@ export function validateRefuel(raw, minKm) {
   else if (!STATIONS.includes(raw.station)) errors.station = 'Escolhe um dos postos da lista.';
   const value = {
     date: requiredDate(raw.date, errors),
-    km: kmAtLeast(raw.km, minKm, errors),
+    km: kmAtLeast(raw.km, minKm, errors, maxKm),
     liters: positive(raw.liters, 'os litros', errors, 'liters'),
     total: positive(raw.total, 'o valor', errors, 'total'),
     fuel,
     station: raw.station,
+    notes: notesOf(raw, errors),
   };
   return result(errors, value);
 }
@@ -53,6 +61,7 @@ export function validateService(raw, minKm) {
     items: raw.items ?? [],
     nextKm,
     nextDate: optionalDate(raw.nextDate, errors, 'nextDate'),
+    notes: notesOf(raw, errors),
   };
   return result(errors, value);
 }
